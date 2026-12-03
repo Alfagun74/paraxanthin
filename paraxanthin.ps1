@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Caffeine clone with a tray icon. No admin rights needed.
+    paraxanthin. Keeps the display awake and Teams presence green.
 
 .DESCRIPTION
     Injects an unused key (F15 by default) so the Windows input-idle timer stays
@@ -26,10 +26,10 @@
     Builds the tray UI, runs one tick, cleans up, and exits. For verification.
 
 .EXAMPLE
-    .\CaffeineClone.ps1
+    .\paraxanthin.ps1
 
 .EXAMPLE
-    .\CaffeineClone.ps1 -IntervalSeconds 30 -Key F24
+    .\paraxanthin.ps1 -IntervalSeconds 30 -Key F24
 #>
 
 [CmdletBinding()]
@@ -51,7 +51,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 # --- one instance per session ----------------------------------------------
-$mutex = New-Object System.Threading.Mutex($false, 'Local\CaffeineClonePS')
+$mutex = New-Object System.Threading.Mutex($false, 'Local\paraxanthin')
 try {
     $acquired = $mutex.WaitOne(0)
 }
@@ -87,7 +87,7 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 
-public static class CaffeineClone
+public static class Paraxanthin
 {
     public const uint ES_CONTINUOUS = 0x80000000;
     public const uint ES_SYSTEM_REQUIRED = 0x00000001;
@@ -200,45 +200,66 @@ function Invoke-Tick {
     param([switch]$SkipInject)
     if (-not $script:enabled) { return }
 
-    $flags = [CaffeineClone]::ES_CONTINUOUS -bor [CaffeineClone]::ES_SYSTEM_REQUIRED
+    $flags = [Paraxanthin]::ES_CONTINUOUS -bor [Paraxanthin]::ES_SYSTEM_REQUIRED
     if (-not $NoDisplayWake) {
-        $flags = $flags -bor [CaffeineClone]::ES_DISPLAY_REQUIRED
+        $flags = $flags -bor [Paraxanthin]::ES_DISPLAY_REQUIRED
     }
-    [void][CaffeineClone]::SetThreadExecutionState([uint32]$flags)
+    [void][Paraxanthin]::SetThreadExecutionState([uint32]$flags)
 
     if (-not $SkipInject) {
-        if ([CaffeineClone]::IdleMilliseconds() -ge $script:idleThresholdMs) {
-            if (-not [CaffeineClone]::PressKey([uint16]$script:virtualKey)) {
+        if ([Paraxanthin]::IdleMilliseconds() -ge $script:idleThresholdMs) {
+            if (-not [Paraxanthin]::PressKey([uint16]$script:virtualKey)) {
                 Write-Log 'warning: SendInput failed'
             }
         }
     }
 }
 
-function New-CaffeineIcon {
-    $size = 32
-    $bmp = New-Object System.Drawing.Bitmap($size, $size)
+function New-ParaxanthinIcon {
+    $s = 32
+    $bmp = New-Object System.Drawing.Bitmap($s, $s)
     try {
         $g = [System.Drawing.Graphics]::FromImage($bmp)
+        $green = $null
+        $white = $null
         try {
             $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+            $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
             $g.Clear([System.Drawing.Color]::Transparent)
-            $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 22, 82, 42))
-            try { $g.FillEllipse($brush, 0, 0, $size - 1, $size - 1) } finally { $brush.Dispose() }
-            $font = New-Object System.Drawing.Font('Segoe UI', [float]20, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+            $green = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 22, 82, 42))
+            $white = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)
+
+            $g.FillEllipse($green, 0, 0, $s - 1, $s - 1)
+
+            # Handle ring, drawn first so the cup body covers its left side.
+            $ring = New-Object System.Drawing.Drawing2D.GraphicsPath
             try {
-                $fmt = New-Object System.Drawing.StringFormat
-                try {
-                    $fmt.Alignment = [System.Drawing.StringAlignment]::Center
-                    $fmt.LineAlignment = [System.Drawing.StringAlignment]::Center
-                    $rect = [System.Drawing.RectangleF]::new(0, 0, [float]$size, [float]$size)
-                    $g.DrawString('C', $font, [System.Drawing.Brushes]::White, $rect, $fmt)
-                }
-                finally { $fmt.Dispose() }
+                $ring.FillMode = [System.Drawing.Drawing2D.FillMode]::Alternate
+                $ring.AddEllipse(20, 12.5, 7, 7)
+                $ring.AddEllipse(22.6, 15.1, 1.8, 1.8)
+                $g.FillPath($white, $ring)
             }
-            finally { $font.Dispose() }
+            finally { $ring.Dispose() }
+
+            # Cup body: straight sides, rounded bottom.
+            $cup = New-Object System.Drawing.Drawing2D.GraphicsPath
+            try {
+                $cup.AddLine(8.5, 12.5, 23, 12.5)
+                $cup.AddLine(23, 12.5, 23, 19)
+                $cup.AddArc(8.5, 16, 14.5, 6, 0, 180)
+                $cup.CloseFigure()
+                $g.FillPath($white, $cup)
+            }
+            finally { $cup.Dispose() }
+
+            # Saucer.
+            $g.FillEllipse($white, 5, 22.5, 22, 4)
         }
-        finally { $g.Dispose() }
+        finally {
+            if ($white) { $white.Dispose() }
+            if ($green) { $green.Dispose() }
+            $g.Dispose()
+        }
         $handle = $bmp.GetHicon()
     }
     finally { $bmp.Dispose() }
@@ -246,7 +267,7 @@ function New-CaffeineIcon {
     return [System.Drawing.Icon]::FromHandle($handle)
 }
 
-function Stop-Caffeine {
+function Stop-Paraxanthin {
     if ($script:cleanedUp) { return }
     $script:cleanedUp = $true
 
@@ -256,17 +277,17 @@ function Stop-Caffeine {
     if ($script:notify) {
         try { $script:notify.Visible = $false; $script:notify.Dispose() } catch { }
     }
-    try { [void][CaffeineClone]::SetThreadExecutionState([uint32][CaffeineClone]::ES_CONTINUOUS) } catch { }
+    try { [void][Paraxanthin]::SetThreadExecutionState([uint32][Paraxanthin]::ES_CONTINUOUS) } catch { }
     if ($script:iconHandle -ne [IntPtr]::Zero) {
-        try { [void][CaffeineClone]::DestroyIcon($script:iconHandle) } catch { }
+        try { [void][Paraxanthin]::DestroyIcon($script:iconHandle) } catch { }
         $script:iconHandle = [IntPtr]::Zero
     }
 }
 
 # --- tray UI ----------------------------------------------------------------
 $notify = New-Object System.Windows.Forms.NotifyIcon
-$notify.Icon = New-CaffeineIcon
-$notify.Text = "Caffeine clone - every ${IntervalSeconds}s ($Key)"
+$notify.Icon = New-ParaxanthinIcon
+$notify.Text = "paraxanthin - every ${IntervalSeconds}s ($Key)"
 $notify.Visible = $true
 
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
@@ -279,14 +300,14 @@ $pauseItem.Checked = $true
 $pauseItem.add_Click({
     $script:enabled = $pauseItem.Checked
     if (-not $script:enabled) {
-        [void][CaffeineClone]::SetThreadExecutionState([uint32][CaffeineClone]::ES_CONTINUOUS)
+        [void][Paraxanthin]::SetThreadExecutionState([uint32][Paraxanthin]::ES_CONTINUOUS)
     }
-    $notify.Text = if ($script:enabled) { "Caffeine clone - every ${IntervalSeconds}s ($Key)" } else { 'Caffeine clone - paused' }
+    $notify.Text = if ($script:enabled) { "paraxanthin - every ${IntervalSeconds}s ($Key)" } else { 'paraxanthin - paused' }
 })
 
 $exitItem = New-Object System.Windows.Forms.ToolStripMenuItem('Exit')
 $exitItem.add_Click({
-    Stop-Caffeine
+    Stop-Paraxanthin
     [System.Windows.Forms.Application]::Exit()
 })
 
@@ -307,7 +328,7 @@ Write-Log ("started: interval={0}s key={1} displayWake={2}" -f $IntervalSeconds,
 if ($SelfTest) {
     Invoke-Tick -SkipInject
     Write-Output 'selftest: ok'
-    Stop-Caffeine
+    Stop-Paraxanthin
     try { $mutex.ReleaseMutex() } catch { }
     exit 0
 }
@@ -320,7 +341,7 @@ catch {
     Write-Log ("error: {0}" -f $_.Exception.Message)
 }
 finally {
-    Stop-Caffeine
+    Stop-Paraxanthin
     try { $mutex.ReleaseMutex() } catch { }
     Write-Log 'stopped'
 }

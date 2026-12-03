@@ -15,9 +15,8 @@ Windows marks you idle after a few minutes without input. The display dims, the
 lock screen appears, and Microsoft Teams switches your presence to *Away* after
 five minutes.
 
-[Caffeine](https://www.zhornsoftware.co.uk/caffeine/) solves this by pressing a
-key nothing listens for, often enough that Windows resets its idle timer.
-paraxanthin does the same on Windows as one PowerShell script with a tray icon.
+paraxanthin presses a key nothing listens for, often enough that Windows resets
+its idle timer. It also holds the display awake.
 
 The name comes from paraxanthine, the main metabolite of caffeine.
 
@@ -107,7 +106,7 @@ Teams, see Limits.
    ES_DISPLAY_REQUIRED)` keeps the display and system awake. The flag is
    re-asserted on every timer tick.
 3. `System.Windows.Forms.NotifyIcon` owns the tray icon and its context menu.
-4. A named mutex (`Local\CaffeineClonePS`) prevents duplicate instances.
+4. A named mutex (`Local\paraxanthin`) prevents duplicate instances.
 
 ## Limits
 
