@@ -5,32 +5,29 @@
 <h1 align="center">paraxanthin</h1>
 
 <p align="center">
-  Keeps the screen awake and your Teams status green.<br>
-  A tiny Windows PowerShell tray app. No admin, no installer, no services.
+  Keeps the screen awake and your Teams presence green.<br>
+  A PowerShell tray app. No admin rights needed.
 </p>
 
 ---
 
-Windows marks you idle after a few minutes without input. That is when the
-display dims, the lock screen appears, and Microsoft Teams flips your presence
-to *Away* (the yellow dot) after five minutes.
+Windows marks you idle after a few minutes without input. The display dims, the
+lock screen appears, and Microsoft Teams switches your presence to *Away* after
+five minutes.
 
-The classic fix is a utility like [Caffeine](https://www.zhornsoftware.co.uk/caffeine/):
-press a key that no app cares about, just often enough that Windows resets its
-idle clock. **paraxanthin** is the same idea, written as one readable PowerShell
-script with a notification-area icon.
+[Caffeine](https://www.zhornsoftware.co.uk/caffeine/) solves this by pressing a
+key nothing listens for, often enough that Windows resets its idle timer.
+paraxanthin does the same on Windows as one PowerShell script with a tray icon.
 
-The name is a nod to *paraxanthine*, the main metabolite of caffeine in the
-human body. Same job, smaller dose.
+The name comes from paraxanthine, the main metabolite of caffeine.
 
 ## Features
 
-- Presses **F15** (or F24) only while you are idle, so it never interferes with
-  real typing.
-- Holds the display awake with `SetThreadExecutionState`.
-- Lives in the notification area. No window, no taskbar button.
-- Right-click menu to pause or exit. Single instance per logon.
-- No network access, no elevation, no background services.
+- Sends `F15` (or `F24`) only while the machine is idle, so it does not touch
+  your real typing.
+- Keeps the display awake with `SetThreadExecutionState`.
+- Tray icon with pause and exit. No window or taskbar button.
+- One instance per logon. No network calls.
 
 ## Requirements
 
@@ -59,13 +56,13 @@ human body. Same job, smaller dose.
    $lnk.Save()
    ```
 
-3. Start it now, or just log off and on:
+3. Start it now, or log off and on:
 
    ```powershell
    powershell.exe -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\Dev\paraxanthin\paraxanthin.ps1"
    ```
 
-A green coffee-cup icon appears in the notification area. No window is shown.
+A coffee-cup icon appears in the notification area. No window is shown.
 
 ## Usage
 
@@ -76,8 +73,6 @@ Right-click the tray icon:
 | `Every 60s, key F15` | Read-only status line. |
 | `Keep awake` | Checked = running. Uncheck to pause; the display may dim again. |
 | `Exit` | Stops the script and releases the display lock. |
-
-That is the whole interface. While the icon is present, you stay online.
 
 ## Options
 
@@ -101,33 +96,28 @@ powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\paraxanthin.ps1 -
 
 Expected output: `selftest: ok` with exit code `0`.
 
-For the real thing, watch the display: it should no longer dim after the
-configured timeout. For Teams, see the caveats below.
+To check the real thing, watch the display after the configured timeout. For
+Teams, see Limits.
 
 ## How it works
 
 1. `SendInput` injects an unassigned key (F15). `GetLastInputInfo` is checked
-   first, so the key is only sent after 15 seconds without real input.
+   first, so the key goes out only after 15 seconds without real input.
 2. `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED |
    ES_DISPLAY_REQUIRED)` keeps the display and system awake. The flag is
    re-asserted on every timer tick.
 3. `System.Windows.Forms.NotifyIcon` owns the tray icon and its context menu.
 4. A named mutex (`Local\CaffeineClonePS`) prevents duplicate instances.
 
-## Limits, honestly
+## Limits
 
-- **Teams presence is not only about idle.** Most tenants derive *Away* from the
-  OS idle timer, which this defeats. If your tenant sets presence from the
-  calendar, or you set a status manually, the dot follows that instead.
-- **Synthetic input can be detected.** Some endpoint-security tooling flags
-  automated keystrokes. If your employer treats presence spoofing as a policy
-  violation, it probably is one. Check your IT policy before running this on a
-  work machine.
-- **Group Policy wins.** A machine-wide lock or logoff policy cannot be defeated
-  by keep-awake tricks.
-- **This is a convenience tool, not a productivity trick.** It stops your screen
-  from blanking during a long read. It does not mean you should skip breaks.
-  Stand up every hour.
+- Teams can set presence from something other than idle. Most tenants use the OS
+  idle timer, which this resets. Calendar-based status or a presence you chose by
+  hand overrides it.
+- Automated keystrokes can trip endpoint tooling. Many managed workstations
+  classify presence spoofing as a policy violation, so check before running this
+  on one.
+- A Group Policy that locks or logs off on a schedule still wins.
 
 ## Uninstall
 
@@ -142,8 +132,11 @@ configured timeout. For Teams, see the caveats below.
 paraxanthin.ps1        the app
 assets/make-logo.ps1   regenerates assets/logo.png (System.Drawing only)
 assets/logo.png        logo
+LICENSE                MIT
 ```
 
 ## License
 
-No license has been chosen yet. Ask the author before redistributing.
+MIT. See [LICENSE](LICENSE).
+
+Copyright (c) 2026 Alper Alkan.
